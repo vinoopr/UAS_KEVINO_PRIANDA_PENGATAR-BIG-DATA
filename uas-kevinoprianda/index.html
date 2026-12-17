@@ -60,6 +60,13 @@
     .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
     .error { padding: 12px 14px; border: 1px solid #a65d52; background: #381e1b; color: #ffbfb4; font-size: 13px; border-radius: 6px; margin: 0 0 18px; }
     .copy-status { font-size: 12px; color: var(--muted); margin: 12px 0 0; }
+    .image-tools { margin-top: 26px; padding-top: 24px; border-top: 1px solid var(--line); }
+    .image-tools h3 { margin: 0 0 12px; font-size: 15px; }
+    .image-note, .image-status { color: var(--muted); font-size: 12px; }
+    .image-note { margin: 12px 0; }
+    .image-status { min-height: 20px; }
+    .image-preview { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 16px; }
+    .image-link { display: inline-block; color: var(--accent); font-size: 13px; margin-top: 12px; }
     footer { border-top: 1px solid var(--line); padding: 20px 0 28px; display: flex; justify-content: space-between; gap: 20px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-family: monospace; }
     @media (max-width: 800px) { .shell { padding: 0 22px; } .workspace { grid-template-columns: 1fr; } .hero { padding-top: 40px; } .output-body { min-height: 300px; } .empty { min-height: 250px; } }
     @media (max-width: 440px) { .shell { padding: 0 16px; } .edition { display: none; } .panel-head { padding: 18px; } form, .output-body { padding: 20px 18px; } .panel-head .meta { display: none; } footer { flex-direction: column; gap: 5px; } }
@@ -69,8 +76,8 @@
 <body>
   <div class="shell">
     <header class="masthead">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Studio Tekstil</div>
-      <span class="edition">UAS / Kevin Oprianda</span>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Viznoe Studio Tekstil</div>
+      <span class="edition">UAS / Kevino Prianda</span>
     </header>
 
     <main>
@@ -122,6 +129,17 @@
             </div>
             <div id="output" class="output" lang="en" tabindex="0" aria-label="Prompt berbahasa Inggris" hidden></div>
             <p id="copy-status" class="copy-status" role="status"></p>
+            <section id="image-tools" class="image-tools" aria-labelledby="image-title" hidden>
+              <h3 id="image-title">03 / Visualisasikan desain</h3>
+              <button id="generate-image" class="generate" type="button">Generate Gambar Gratis</button>
+              <p class="image-note">Menggunakan Pollinations Free API Classic, tanpa saldo OpenRouter. Batas layanan: 1 gambar setiap 45 detik per IP. Prompt dikirim ke Pollinations saat tombol ditekan.</p>
+              <p id="image-status" class="image-status" role="status"></p>
+              <p id="image-error" class="error" role="alert" hidden></p>
+              <div id="image-region" aria-busy="false">
+                <img id="image-preview" class="image-preview" alt="Visualisasi desain streetwear dari prompt" referrerpolicy="no-referrer" hidden>
+                <a id="image-link" class="image-link" target="_blank" rel="noopener noreferrer" hidden>Buka gambar untuk disimpan ↗</a>
+              </div>
+            </section>
           </div>
           <div class="output-foot"><span class="dot" aria-hidden="true"></span><span id="status" role="status">Siap untuk Gemini / Midjourney · Output dalam bahasa Inggris</span></div>
         </section>
@@ -144,8 +162,26 @@
     const copyStatus = document.getElementById('copy-status');
     const status = document.getElementById('status');
     const region = document.getElementById('result-region');
+    const imageTools = document.getElementById('image-tools');
+    const imageButton = document.getElementById('generate-image');
+    const imageStatus = document.getElementById('image-status');
+    const imageError = document.getElementById('image-error');
+    const imageRegion = document.getElementById('image-region');
+    let imagePreview = document.getElementById('image-preview');
+    const imageLink = document.getElementById('image-link');
     let result = '';
     let copyTimer;
+    let imageBusy = false;
+    let nextImageAt = 0;
+    let cooldownTimer;
+
+    function updateImageButton() {
+      const seconds = Math.max(0, Math.ceil((nextImageAt - Date.now()) / 1000));
+      imageButton.disabled = imageBusy || generate.disabled || !result || seconds > 0;
+      imageButton.textContent = imageBusy ? 'Sedang membuat gambar…'
+        : seconds > 0 ? `Tunggu ${seconds} detik` : 'Generate Gambar Gratis';
+      if (seconds === 0) clearInterval(cooldownTimer);
+    }
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -161,6 +197,7 @@
       }
 
       generate.disabled = true;
+      updateImageButton();
       generateLabel.textContent = 'Generating...';
       spinner.hidden = false;
       arrow.hidden = true;
@@ -188,6 +225,13 @@
         output.textContent = result;
         output.hidden = false;
         empty.hidden = true;
+        imageTools.hidden = false;
+        imagePreview.hidden = true;
+        imagePreview.removeAttribute('src');
+        imageLink.hidden = true;
+        imageLink.removeAttribute('href');
+        imageError.hidden = true;
+        imageStatus.textContent = 'Prompt siap divisualisasikan.';
         status.textContent = 'Prompt siap disalin · Output dalam bahasa Inggris';
       } catch (error) {
         errorBox.textContent = error instanceof TypeError
@@ -197,11 +241,60 @@
         status.textContent = result ? 'Hasil sebelumnya tetap tersedia.' : 'Prompt belum berhasil dibuat.';
       } finally {
         generate.disabled = false;
+        updateImageButton();
         generateLabel.textContent = 'Generate Prompt';
         spinner.hidden = true;
         arrow.hidden = false;
         copy.disabled = !result;
         region.setAttribute('aria-busy', 'false');
+      }
+    });
+
+    imageButton.addEventListener('click', async () => {
+      if (imageButton.disabled || imageBusy || !result) return;
+      imageBusy = true;
+      generate.disabled = true;
+      imageError.hidden = true;
+      imageRegion.setAttribute('aria-busy', 'true');
+      imageStatus.textContent = 'Sedang membuat gambar. Layanan gratis bisa memerlukan waktu hingga 90 detik.';
+      nextImageAt = Date.now() + 45000;
+      clearInterval(cooldownTimer);
+      cooldownTimer = setInterval(updateImageButton, 1000);
+      updateImageButton();
+
+      // The public Classic endpoint uses no API key and cannot spend OpenRouter credit.
+      const url = new URL('https://image.pollinations.ai/prompt/' + encodeURIComponent(result));
+      url.search = new URLSearchParams({ width: '768', height: '768', seed: String(Math.floor(Math.random() * 1000000000)) });
+      const pendingImage = new Image();
+      pendingImage.referrerPolicy = 'no-referrer';
+      let timeout;
+      try {
+        await new Promise((resolve, reject) => {
+          pendingImage.onload = () => resolve();
+          pendingImage.onerror = () => reject(new Error('Gambar gagal dimuat. Layanan gratis mungkin sibuk atau kuotanya habis. Coba lagi setelah jeda 45 detik.'));
+          timeout = setTimeout(() => reject(new Error('Layanan gambar belum merespons setelah 90 detik. Silakan coba lagi nanti.')), 90000);
+          pendingImage.src = url.href;
+        });
+        pendingImage.id = 'image-preview';
+        pendingImage.className = 'image-preview';
+        pendingImage.alt = 'Visualisasi desain streetwear dari prompt';
+        imagePreview.replaceWith(pendingImage);
+        imagePreview = pendingImage;
+        imageLink.href = url.href;
+        imageLink.hidden = false;
+        imageStatus.textContent = 'Gambar siap. Buka gambar, lalu klik kanan atau tekan lama untuk menyimpannya.';
+      } catch (error) {
+        imageError.textContent = error.message;
+        imageError.hidden = false;
+        imageStatus.textContent = imagePreview.hidden ? 'Gambar belum berhasil dibuat.' : 'Gambar sebelumnya tetap tersedia.';
+      } finally {
+        clearTimeout(timeout);
+        pendingImage.onload = null;
+        pendingImage.onerror = null;
+        imageBusy = false;
+        generate.disabled = false;
+        imageRegion.setAttribute('aria-busy', 'false');
+        updateImageButton();
       }
     });
 
