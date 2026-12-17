@@ -86,7 +86,7 @@
       <section class="hero" aria-labelledby="page-title">
         <p class="eyebrow">Dari material, jadi visual.</p>
         <h1 id="page-title">Streetwear Textile<br><span>Prompt Builder.</span></h1>
-        <p class="intro">Tuangkan siluet, tekstur, dan karakter desainmu. Ubah menjadi prompt gambar berbahasa Inggris dengan detail kain yang terasa nyata.</p>
+        <p class="intro">Buat pakaian polos dalam satu warna, dengan siluet dan tekstur kain yang terasa nyata. Tanpa grafis, logo, tulisan, atau motif.</p>
       </section>
 
       <div class="workspace">
@@ -99,7 +99,7 @@
             <div class="field">
               <label for="reference-file">Foto Referensi Bentuk / Siluet <span class="optional">(opsional)</span></label>
               <input id="reference-file" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="reference-help reference-status">
-              <p id="reference-help" class="image-note">JPG, PNG, atau WebP, maksimal 10 MB. Foto dibaca AI saat Generate Prompt untuk mendeskripsikan bentuk baju. Hasil gambar mengikuti deskripsinya, belum menjamin bentuk sama persis.</p>
+              <p id="reference-help" class="image-note">JPG, PNG, atau WebP, maksimal 10 MB. Foto dibaca AI saat Generate Prompt untuk mendeskripsikan bentuk baju saja; grafis, logo, motif, dan kombinasi warna pada foto diabaikan. Hasil gambar mengikuti deskripsinya, belum menjamin bentuk sama persis.</p>
               <img id="reference-preview" class="reference-preview" alt="Pratinjau foto referensi bentuk baju" hidden>
               <button id="remove-reference" class="copy" type="button" hidden>Hapus Foto</button>
               <p id="reference-status" class="image-status" role="status"></p>
@@ -107,7 +107,7 @@
             </div>
             <div class="field">
               <label for="garment">Jenis Baju / Siluet <span class="required" aria-hidden="true">*</span></label>
-              <input id="garment" name="garment" type="text" required placeholder="Contoh: Boxy Distressed Hoodie / Color-block Rugby Shirt">
+              <input id="garment" name="garment" type="text" required placeholder="Contoh: Plain Boxy Hoodie / Oversized Rugby Shirt">
             </div>
             <div class="field">
               <label for="fabric">Bahan &amp; Gramasi <span class="required" aria-hidden="true">*</span></label>
@@ -115,15 +115,15 @@
             </div>
             <div class="field">
               <label for="technique">Teknik &amp; Finishing <span class="optional">(opsional)</span></label>
-              <input id="technique" name="technique" type="text" placeholder="Contoh: Raw-edge distressed appliqué, chenille embroidery, acid wash">
+              <input id="technique" name="technique" type="text" placeholder="Contoh: Raw-edge hem, tonal stitching, matte finishing">
             </div>
             <div class="field">
               <label for="vibe">Warna, Vibe &amp; Angle Foto <span class="optional">(opsional)</span></label>
-              <textarea id="vibe" name="vibe" rows="4" placeholder="Contoh: Washed black, flat-lay studio shot, raw coarse fabric grain, soft directional light"></textarea>
+              <textarea id="vibe" name="vibe" rows="4" placeholder="Contoh: Solid black, flat-lay studio shot, raw coarse fabric grain, soft directional light"></textarea>
             </div>
             <p id="error" class="error" role="alert" hidden></p>
             <button class="generate" id="generate" type="submit"><span id="spinner" class="spinner" aria-hidden="true" hidden></span><span id="generate-label">Generate Prompt</span><span id="generate-arrow" aria-hidden="true">↗</span></button>
-            <p class="form-note">Detail yang spesifik menghasilkan visual yang lebih akurat.</p>
+            <p class="form-note">Selalu polos dan satu warna. Jika warna tidak diisi, digunakan hitam; jika lebih dari satu, dipakai warna pertama.</p>
           </form>
         </section>
 
@@ -351,7 +351,8 @@
       updateImageButton();
 
       // The public Classic endpoint uses no API key and cannot spend OpenRouter credit.
-      const url = new URL('https://image.pollinations.ai/prompt/' + encodeURIComponent(result));
+      const imagePrompt = 'Product photograph of a completely plain, blank, unbranded garment in exactly one solid uniform color, with matching tonal stitching and trims. No graphics, logos, text, prints, patterns, stripes, color-blocking, patches, decorative appliques, embroidery, or contrasting garment colors. Use only the first garment color specified below, or solid black if no garment color is specified. Preserve the described garment shape and tactile fabric texture.\n\n' + result;
+      const url = new URL('https://image.pollinations.ai/prompt/' + encodeURIComponent(imagePrompt));
       url.search = new URLSearchParams({ width: '768', height: '768', seed: String(Math.floor(Math.random() * 1000000000)) });
       const pendingImage = new Image();
       pendingImage.referrerPolicy = 'no-referrer';
